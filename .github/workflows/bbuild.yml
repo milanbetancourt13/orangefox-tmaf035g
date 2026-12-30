@@ -98,7 +98,7 @@ jobs:
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
 
           - name: Compile OrangeFox Recovery
-        run: |
+          run: |
           cd "$OFOX_DIR"
           set +e
           source build/envsetup.sh
