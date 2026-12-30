@@ -36,18 +36,20 @@ jobs:
           python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
           ls -la ~/work/dt
 
-      - name: Sync OrangeFox Minimal Manifest (fox_12.1)
+             - name: Sync OrangeFox Minimal Manifest (fox_12.1)
         run: |
           mkdir -p ~/work/ofox
-          cd ~/work/ofox
+          cd ~/work
           git config --global user.name "Builder"
           git config --global user.email "builder@example.com"
           git config --global color.ui false
-          URL2=$(python3 -c 's=chr(47); print("https:"+s+s+"gitlab.com"+s+"OrangeFox"+s+"Manifest.git")')
-          repo init --depth=1 -u "$URL2" -b fox_12.1
-          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+          SYNC_URL=$(python3 -c 's=chr(47); print("https:"+s+s+"gitlab.com"+s+"OrangeFox"+s+"sync.git")')
+          git clone "$SYNC_URL" ~/work/sync
+          cd ~/work/sync
+          ./orangefox_sync.sh --branch 12.1 --path ~/work/ofox
 
       - name: Copy Device Tree & Inject OrangeFox Flags
+        
         run: |
           DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
           BRAND=$(basename $(dirname "$DEVICE_PATH"))
