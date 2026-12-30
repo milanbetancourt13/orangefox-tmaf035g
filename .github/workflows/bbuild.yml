@@ -62,7 +62,8 @@ jobs:
 
           mkdir -p "$TARGET_DIR"
           cp -r "$DEVICE_PATH"/* "$TARGET_DIR"/
-          rm -f "$TARGET_DIR/vendorsetup.sh"          sed -i '/PRODUCT_STATIC_BOOT_CONTROL_HAL/d' "$TARGET_DIR/device.mk"
+          rm -f "$TARGET_DIR/vendorsetup.sh"
+          sed -i '/PRODUCT_STATIC_BOOT_CONTROL_HAL/d' "$TARGET_DIR/device.mk"
 
 
           if [ -f "$TARGET_DIR/omni_${CODENAME}.mk" ]; then
