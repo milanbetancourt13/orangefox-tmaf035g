@@ -97,18 +97,14 @@ jobs:
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
 
-      - name: Compile OrangeFox Recovery
+          - name: Compile OrangeFox Recovery
         run: |
-          set -x
           cd "$OFOX_DIR"
+          set +e
           source build/envsetup.sh
+          set -e
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
           lunch twrp_${CODENAME}-eng 2>&1
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
-      - name: Upload Compiled OrangeFox Image
-        uses: actions/upload-artifact@v4
-        with:
-          name: OrangeFox-Augusta
-          path: ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
