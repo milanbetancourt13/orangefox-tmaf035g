@@ -47,7 +47,14 @@ jobs:
 
       - name: Copy Device Tree & Inject OrangeFox Flags
         run: |
-          OFOX_DIR=$(dirname $(dirname $(find ~/work/ofox -name "envsetup.sh" | head -n 1)))
+          set -x
+          ENV_PATH=$(find ~/work/ofox -path "*/build/envsetup.sh" | head -n 1)
+          if [ -z "$ENV_PATH" ]; then
+            echo "ERROR: build/envsetup.sh not found anywhere inside ~/work/ofox!"
+            ls -la ~/work/ofox
+            exit 1
+          fi
+          OFOX_DIR=$(dirname $(dirname "$ENV_PATH"))
           DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
           BRAND=$(basename $(dirname "$DEVICE_PATH"))
           CODENAME=$(basename "$DEVICE_PATH")
@@ -61,6 +68,11 @@ jobs:
             mv "$TARGET_DIR/omni_${CODENAME}.mk" "$TARGET_DIR/twrp_${CODENAME}.mk"
             sed -i "s/omni_${CODENAME}/twrp_${CODENAME}/g" "$TARGET_DIR/AndroidProducts.mk" "$TARGET_DIR/twrp_${CODENAME}.mk"
             sed -i "s|vendor/omni|vendor/twrp|g" "$TARGET_DIR/twrp_${CODENAME}.mk"
+          fi
+
+          if ! grep -q "COMMON_LUNCH_CHOICES" "$TARGET_DIR/AndroidProducts.mk"; then
+            echo "" >> "$TARGET_DIR/AndroidProducts.mk"
+            echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng" >> "$TARGET_DIR/AndroidProducts.mk"
           fi
 
           cat << 'EOF' >> "$TARGET_DIR/BoardConfig.mk"
@@ -81,21 +93,18 @@ jobs:
           FOX_BUILD_TYPE := Unofficial
           EOF
 
-          PRODUCT=$(grep -rh "PRODUCT_NAME :=" "$TARGET_DIR" | head -n 1 | awk -F':=' '{print $2}' | xargs)
-          echo "Detected PRODUCT_NAME: $PRODUCT"
-
           echo "OFOX_DIR=$OFOX_DIR" >> $GITHUB_ENV
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
-          echo "PRODUCT=$PRODUCT" >> $GITHUB_ENV
 
       - name: Compile OrangeFox Recovery
         run: |
+          set -x
           cd "$OFOX_DIR"
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
-          lunch ${PRODUCT}-eng
+          lunch twrp_${CODENAME}-eng 2>&1
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
       - name: Upload Compiled OrangeFox Image
