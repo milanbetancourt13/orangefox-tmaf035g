@@ -54,6 +54,9 @@ jobs:
           cp -r "$DEVICE_PATH"/* ~/work/ofox/device/$BRAND/$CODENAME/
           rm -f ~/work/ofox/device/$BRAND/$CODENAME/vendorsetup.sh
 
+          echo "" >> ~/work/ofox/device/$BRAND/$CODENAME/AndroidProducts.mk
+          echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng omni_${CODENAME}-eng" >> ~/work/ofox/device/$BRAND/$CODENAME/AndroidProducts.mk
+
           cat << 'EOF' >> ~/work/ofox/device/$BRAND/$CODENAME/BoardConfig.mk
 
           # OrangeFox Flags for REVVL 6 Pro 5G / Augusta (720x1640)
@@ -81,7 +84,7 @@ jobs:
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
-          lunch twrp_${CODENAME}-eng
+          lunch twrp_${CODENAME}-eng || lunch omni_${CODENAME}-eng
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
       - name: Upload Compiled OrangeFox Image
@@ -89,3 +92,4 @@ jobs:
         with:
           name: OrangeFox-Augusta
           path: ~/work/ofox/out/target/product/${{ env.CODENAME }}/*.img
+
