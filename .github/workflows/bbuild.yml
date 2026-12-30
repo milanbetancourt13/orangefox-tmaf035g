@@ -30,7 +30,7 @@ jobs:
       - name: Generate Device Tree with twrpdtgen
         run: |
           pip3 install twrpdtgen
-          python3 -m twrpdtgen $(find ~/work/imgs -name "vendor_boot*.img" | head -n 1) -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
+          python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
 
       - name: Sync OrangeFox Minimal Manifest (fox_12.1)
         run: |
@@ -69,14 +69,6 @@ jobs:
             echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng" >> "$TARGET_DIR/AndroidProducts.mk"
           fi
 
-          if [ -n "$(find ~/work/imgs -name 'vendor_boot*.img')" ]; then
-            BUILD_TARGET="vendorbootimage"
-            echo "BOARD_INCLUDE_RECOVERY_DTBO := true" >> "$TARGET_DIR/BoardConfig.mk"
-          else
-            BUILD_TARGET="bootimage"
-            echo "BOARD_USES_RECOVERY_AS_BOOT := true" >> "$TARGET_DIR/BoardConfig.mk"
-          fi
-
           cat << 'EOF' >> "$TARGET_DIR/BoardConfig.mk"
 
           # OrangeFox Flags for REVVL 6 Pro 5G / Augusta (720x1640)
@@ -93,6 +85,7 @@ jobs:
           OF_NO_TREBLE_COMPATIBILITY_CHECK := 1
           OF_DONT_PATCH_ENCRYPTED_DEVICE := 1
           OF_SKIP_MULTIUSER_FOLDERS_BACKUP := 1
+          FOX_AB_DEVICE := 1
           FOX_USE_TWRP_RECOVERY_IMAGE_BUILDER := 1
           FOX_BUILD_TYPE := Unofficial
           EOF
@@ -100,7 +93,6 @@ jobs:
           echo "OFOX_DIR=$OFOX_DIR" >> $GITHUB_ENV
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
-          echo "BUILD_TARGET=$BUILD_TARGET" >> $GITHUB_ENV
 
       - name: Compile OrangeFox Recovery
         run: |
@@ -111,8 +103,11 @@ jobs:
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
           lunch twrp_${CODENAME}-eng
-          echo "Compiling target: $BUILD_TARGET"
-          mka $BUILD_TARGET
+          if grep -q "BOARD_USES_RECOVERY_AS_BOOT := true" "device/${BRAND}/${CODENAME}/BoardConfig.mk"; then
+            mka bootimage
+          else
+            mka recoveryimage
+          fi
           ls -lh out/target/product/${CODENAME}/
 
       - name: Upload Compiled OrangeFox Image
