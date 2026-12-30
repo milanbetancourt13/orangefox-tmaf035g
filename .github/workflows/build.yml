@@ -1,0 +1,93 @@
+name: Build OrangeFox Recovery (TMAF035G)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Free Disk Space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
+          sudo apt-get clean
+          df -h
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git repo python3-pip cpio libarchive-tools unzip zip curl bc bison build-essential ccache flex g++-multilib gcc-multilib gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zlib1g-dev
+
+      - name: Download & Extract Stock Images
+        run: |
+          mkdir -p ~/work/imgs
+          URL1=$(python3 -c 's=chr(47); print("https:"+s+s+"github.com"+s+"user-attachments"+s+"files"+s+"36991025"+s+"Puzzy.zip")')
+          curl -L "$URL1" -o ~/work/Puzzy.zip
+          unzip ~/work/Puzzy.zip -d ~/work/imgs
+          ls -lh ~/work/imgs
+
+      - name: Generate Device Tree with twrpdtgen
+        run: |
+          pip3 install twrpdtgen
+          IMG_FILE=$(find ~/work/imgs -name "vendor_boot*.img" | head -n 1)
+          python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
+          ls -la ~/work/dt
+
+      - name: Sync OrangeFox Minimal Manifest (fox_12.1)
+        run: |
+          mkdir -p ~/work/ofox
+          cd ~/work/ofox
+          git config --global user.name "Builder"
+          git config --global user.email "builder@example.com"
+          git config --global color.ui false
+          URL2=$(python3 -c 's=chr(47); print("https:"+s+s+"gitlab.com"+s+"OrangeFox"+s+"Manifest.git")')
+          repo init --depth=1 -u "$URL2" -b fox_12.1
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+
+      - name: Copy Device Tree & Inject OrangeFox Flags
+        run: |
+          DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
+          BRAND=$(basename $(dirname "$DEVICE_PATH"))
+          CODENAME=$(basename "$DEVICE_PATH")
+          echo "Detected: $BRAND / $CODENAME"
+          mkdir -p ~/work/ofox/device/$BRAND/$CODENAME
+          cp -r "$DEVICE_PATH"/* ~/work/ofox/device/$BRAND/$CODENAME/
+
+          cat << 'EOF' >> ~/work/ofox/device/$BRAND/$CODENAME/BoardConfig.mk
+
+          # OrangeFox Flags for REVVL 6 Pro 5G (720x1640)
+          OF_SCREEN_H := 1640
+          OF_STATUS_H := 80
+          OF_STATUS_INDENT_LEFT := 48
+          OF_STATUS_INDENT_RIGHT := 48
+          OF_HIDE_NOTCH := 1
+          OF_CLOCK_POS := 1
+          OF_USE_MAGISKBOOT := 1
+          OF_USE_MAGISKBOOT_FOR_ALL_PATCHES := 1
+          OF_NO_TREBLE_COMPATIBILITY_CHECK := 1
+          OF_DONT_PATCH_ENCRYPTED_DEVICE := 1
+          OF_SKIP_MULTIUSER_FOLDERS_BACKUP := 1
+          FOX_USE_TWRP_RECOVERY_IMAGE_BUILDER := 1
+          FOX_BUILD_TYPE := Unofficial
+          EOF
+
+          echo "BRAND=$BRAND" >> $GITHUB_ENV
+          echo "CODENAME=$CODENAME" >> $GITHUB_ENV
+
+      - name: Compile OrangeFox Recovery
+        run: |
+          cd ~/work/ofox
+          source build/envsetup.sh
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL="C"
+          lunch twrp_${CODENAME}-eng || lunch omni_${CODENAME}-eng
+          mka vendorbootimage || mka recoveryimage || mka bootimage
+
+      - name: Upload Compiled OrangeFox Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-TMAF035G
+          path: ~/work/ofox/out/target/product/${{ env.CODENAME }}/*.img
