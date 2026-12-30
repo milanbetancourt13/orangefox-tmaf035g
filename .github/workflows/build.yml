@@ -14,7 +14,6 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android
           sudo apt-get clean
-          df -h
 
       - name: Install Build Dependencies
         run: |
@@ -27,16 +26,14 @@ jobs:
           URL1=$(python3 -c 's=chr(47); print("https:"+s+s+"github.com"+s+"user-attachments"+s+"files"+s+"36991025"+s+"Puzzy.zip")')
           curl -L "$URL1" -o ~/work/Puzzy.zip
           unzip ~/work/Puzzy.zip -d ~/work/imgs
-          ls -lh ~/work/imgs
 
       - name: Generate Device Tree with twrpdtgen
         run: |
           pip3 install twrpdtgen
           IMG_FILE=$(find ~/work/imgs -name "vendor_boot*.img" | head -n 1)
           python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
-          ls -la ~/work/dt
 
-             - name: Sync OrangeFox Minimal Manifest (fox_12.1)
+      - name: Sync OrangeFox Minimal Manifest (fox_12.1)
         run: |
           mkdir -p ~/work/ofox
           cd ~/work
@@ -49,12 +46,10 @@ jobs:
           ./orangefox_sync.sh --branch 12.1 --path ~/work/ofox
 
       - name: Copy Device Tree & Inject OrangeFox Flags
-        
         run: |
           DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
           BRAND=$(basename $(dirname "$DEVICE_PATH"))
           CODENAME=$(basename "$DEVICE_PATH")
-          echo "Detected: $BRAND / $CODENAME"
           mkdir -p ~/work/ofox/device/$BRAND/$CODENAME
           cp -r "$DEVICE_PATH"/* ~/work/ofox/device/$BRAND/$CODENAME/
 
