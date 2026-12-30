@@ -47,17 +47,20 @@ jobs:
 
       - name: Copy Device Tree & Inject OrangeFox Flags
         run: |
+          OFOX_DIR=$(dirname $(dirname $(find ~/work/ofox -name "envsetup.sh" | head -n 1)))
           DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
           BRAND=$(basename $(dirname "$DEVICE_PATH"))
           CODENAME=$(basename "$DEVICE_PATH")
-          mkdir -p ~/work/ofox/device/$BRAND/$CODENAME
-          cp -r "$DEVICE_PATH"/* ~/work/ofox/device/$BRAND/$CODENAME/
-          rm -f ~/work/ofox/device/$BRAND/$CODENAME/vendorsetup.sh
+          TARGET_DIR="$OFOX_DIR/device/$BRAND/$CODENAME"
 
-          echo "" >> ~/work/ofox/device/$BRAND/$CODENAME/AndroidProducts.mk
-          echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng omni_${CODENAME}-eng" >> ~/work/ofox/device/$BRAND/$CODENAME/AndroidProducts.mk
+          mkdir -p "$TARGET_DIR"
+          cp -r "$DEVICE_PATH"/* "$TARGET_DIR"/
+          rm -f "$TARGET_DIR/vendorsetup.sh"
 
-          cat << 'EOF' >> ~/work/ofox/device/$BRAND/$CODENAME/BoardConfig.mk
+          echo "" >> "$TARGET_DIR/AndroidProducts.mk"
+          echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng omni_${CODENAME}-eng" >> "$TARGET_DIR/AndroidProducts.mk"
+
+          cat << 'EOF' >> "$TARGET_DIR/BoardConfig.mk"
 
           # OrangeFox Flags for REVVL 6 Pro 5G / Augusta (720x1640)
           OF_SCREEN_H := 1640
@@ -75,13 +78,12 @@ jobs:
           FOX_BUILD_TYPE := Unofficial
           EOF
 
+          echo "OFOX_DIR=$OFOX_DIR" >> $GITHUB_ENV
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
 
-            - name: Compile OrangeFox Recovery
+      - name: Compile OrangeFox Recovery
         run: |
-          OFOX_DIR=$(dirname $(dirname $(find ~/work/ofox -name "envsetup.sh" | head -n 1)))
-          echo "Found OrangeFox source at: $OFOX_DIR"
           cd "$OFOX_DIR"
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
@@ -89,10 +91,8 @@ jobs:
           lunch twrp_${CODENAME}-eng || lunch twrp_${CODENAME}-userdebug || lunch omni_${CODENAME}-eng
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
-
       - name: Upload Compiled OrangeFox Image
         uses: actions/upload-artifact@v4
         with:
           name: OrangeFox-Augusta
-          path: ~/work/ofox/out/target/product/${{ env.CODENAME }}/*.img
-
+          path: ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
