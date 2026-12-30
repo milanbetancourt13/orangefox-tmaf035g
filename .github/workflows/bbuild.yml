@@ -97,8 +97,8 @@ jobs:
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
 
-          - name: Compile OrangeFox Recovery
-          run: |
+      - name: Compile OrangeFox Recovery
+        run: |
           cd "$OFOX_DIR"
           set +e
           source build/envsetup.sh
@@ -107,4 +107,6 @@ jobs:
           export LC_ALL="C"
           lunch twrp_${CODENAME}-eng 2>&1
           mka vendorbootimage || mka recoveryimage || mka bootimage
+
+      - name: Upload Compiled OrangeFox Image
 
