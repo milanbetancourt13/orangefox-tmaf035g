@@ -26,17 +26,11 @@ jobs:
           URL1=$(python3 -c 's=chr(47); print("https:"+s+s+"github.com"+s+"user-attachments"+s+"files"+s+"36991025"+s+"Puzzy.zip")')
           curl -L "$URL1" -o ~/work/Puzzy.zip
           unzip ~/work/Puzzy.zip -d ~/work/imgs
-          ls -la ~/work/imgs
 
       - name: Generate Device Tree with twrpdtgen
         run: |
           pip3 install twrpdtgen
-          IMG_FILE=$(find ~/work/imgs -name "vendor_boot*.img" | head -n 1)
-          if [ -z "$IMG_FILE" ]; then
-            IMG_FILE=$(find ~/work/imgs -name "boot*.img" | head -n 1)
-          fi
-          echo "Generating device tree from: $IMG_FILE"
-          python3 -m twrpdtgen --twrp "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt
+          python3 -m twrpdtgen $(find ~/work/imgs -name "vendor_boot*.img" | head -n 1) -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
 
       - name: Sync OrangeFox Minimal Manifest (fox_12.1)
         run: |
@@ -102,9 +96,6 @@ jobs:
           FOX_USE_TWRP_RECOVERY_IMAGE_BUILDER := 1
           FOX_BUILD_TYPE := Unofficial
           EOF
-
-          echo "=== BoardConfig.mk ==="
-          cat "$TARGET_DIR/BoardConfig.mk"
 
           echo "OFOX_DIR=$OFOX_DIR" >> $GITHUB_ENV
           echo "BRAND=$BRAND" >> $GITHUB_ENV
