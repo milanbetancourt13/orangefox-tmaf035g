@@ -108,5 +108,9 @@ jobs:
           lunch twrp_${CODENAME}-eng 2>&1
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
-      - name: Upload Compiled OrangeFox Image
+      - name: Upload Compiled OrangeFox Image         
+        uses: actions/upload-artifact@v4
+        with:
+          name: OrangeFox-Augusta
+          path: ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
 
