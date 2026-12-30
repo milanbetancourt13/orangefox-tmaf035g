@@ -78,14 +78,17 @@ jobs:
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
 
-      - name: Compile OrangeFox Recovery
+            - name: Compile OrangeFox Recovery
         run: |
-          cd ~/work/ofox
+          OFOX_DIR=$(dirname $(dirname $(find ~/work/ofox -name "envsetup.sh" | head -n 1)))
+          echo "Found OrangeFox source at: $OFOX_DIR"
+          cd "$OFOX_DIR"
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
-          lunch twrp_${CODENAME}-eng || lunch omni_${CODENAME}-eng
+          lunch twrp_${CODENAME}-eng || lunch twrp_${CODENAME}-userdebug || lunch omni_${CODENAME}-eng
           mka vendorbootimage || mka recoveryimage || mka bootimage
+
 
       - name: Upload Compiled OrangeFox Image
         uses: actions/upload-artifact@v4
