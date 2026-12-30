@@ -52,10 +52,11 @@ jobs:
           CODENAME=$(basename "$DEVICE_PATH")
           mkdir -p ~/work/ofox/device/$BRAND/$CODENAME
           cp -r "$DEVICE_PATH"/* ~/work/ofox/device/$BRAND/$CODENAME/
+          rm -f ~/work/ofox/device/$BRAND/$CODENAME/vendorsetup.sh
 
           cat << 'EOF' >> ~/work/ofox/device/$BRAND/$CODENAME/BoardConfig.mk
 
-          # OrangeFox Flags for REVVL 6 Pro 5G (720x1640)
+          # OrangeFox Flags for REVVL 6 Pro 5G / Augusta (720x1640)
           OF_SCREEN_H := 1640
           OF_STATUS_H := 80
           OF_STATUS_INDENT_LEFT := 48
@@ -80,11 +81,11 @@ jobs:
           source build/envsetup.sh
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
-          lunch twrp_${CODENAME}-eng || lunch omni_${CODENAME}-eng
+          lunch twrp_${CODENAME}-eng
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
       - name: Upload Compiled OrangeFox Image
         uses: actions/upload-artifact@v4
         with:
-          name: OrangeFox-TMAF035G
+          name: OrangeFox-Augusta
           path: ~/work/ofox/out/target/product/${{ env.CODENAME }}/*.img
