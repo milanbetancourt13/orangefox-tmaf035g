@@ -63,8 +63,7 @@ jobs:
           mkdir -p "$TARGET_DIR"
           cp -r "$DEVICE_PATH"/* "$TARGET_DIR"/
           rm -f "$TARGET_DIR/vendorsetup.sh"
-          sed -i '/PRODUCT_STATIC_BOOT_CONTROL_HAL/d' "$TARGET_DIR/device.mk"
-
+          sed -i 's/PRODUCT_STATIC_BOOT_CONTROL_HAL/DISABLED_BOOT_CONTROL_HAL/g' "$TARGET_DIR/device.mk"
 
           if [ -f "$TARGET_DIR/omni_${CODENAME}.mk" ]; then
             mv "$TARGET_DIR/omni_${CODENAME}.mk" "$TARGET_DIR/twrp_${CODENAME}.mk"
@@ -110,9 +109,8 @@ jobs:
           lunch twrp_${CODENAME}-eng 2>&1
           mka vendorbootimage || mka recoveryimage || mka bootimage
 
-      - name: Upload Compiled OrangeFox Image         
+      - name: Upload Compiled OrangeFox Image
         uses: actions/upload-artifact@v4
         with:
           name: OrangeFox-Augusta
           path: ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
-
