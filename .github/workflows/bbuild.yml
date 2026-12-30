@@ -26,12 +26,17 @@ jobs:
           URL1=$(python3 -c 's=chr(47); print("https:"+s+s+"github.com"+s+"user-attachments"+s+"files"+s+"36991025"+s+"Puzzy.zip")')
           curl -L "$URL1" -o ~/work/Puzzy.zip
           unzip ~/work/Puzzy.zip -d ~/work/imgs
+          ls -la ~/work/imgs
 
       - name: Generate Device Tree with twrpdtgen
         run: |
           pip3 install twrpdtgen
           IMG_FILE=$(find ~/work/imgs -name "vendor_boot*.img" | head -n 1)
-          python3 -m twrpdtgen --twrp "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen $(find ~/work/imgs -name "boot*.img" | head -n 1) -o ~/work/dt
+          if [ -z "$IMG_FILE" ]; then
+            IMG_FILE=$(find ~/work/imgs -name "boot*.img" | head -n 1)
+          fi
+          echo "Generating device tree from: $IMG_FILE"
+          python3 -m twrpdtgen --twrp "$IMG_FILE" -o ~/work/dt || python3 -m twrpdtgen "$IMG_FILE" -o ~/work/dt
 
       - name: Sync OrangeFox Minimal Manifest (fox_12.1)
         run: |
@@ -47,13 +52,7 @@ jobs:
 
       - name: Copy Device Tree & Inject OrangeFox Flags
         run: |
-          set -x
           ENV_PATH=$(find ~/work/ofox -path "*/build/envsetup.sh" | head -n 1)
-          if [ -z "$ENV_PATH" ]; then
-            echo "ERROR: build/envsetup.sh not found anywhere inside ~/work/ofox!"
-            ls -la ~/work/ofox
-            exit 1
-          fi
           OFOX_DIR=$(dirname $(dirname "$ENV_PATH"))
           DEVICE_PATH=$(find ~/work/dt -maxdepth 2 -mindepth 2 -type d | head -n 1)
           BRAND=$(basename $(dirname "$DEVICE_PATH"))
@@ -76,6 +75,14 @@ jobs:
             echo "COMMON_LUNCH_CHOICES := twrp_${CODENAME}-eng" >> "$TARGET_DIR/AndroidProducts.mk"
           fi
 
+          if [ -n "$(find ~/work/imgs -name 'vendor_boot*.img')" ]; then
+            BUILD_TARGET="vendorbootimage"
+            echo "BOARD_INCLUDE_RECOVERY_DTBO := true" >> "$TARGET_DIR/BoardConfig.mk"
+          else
+            BUILD_TARGET="bootimage"
+            echo "BOARD_USES_RECOVERY_AS_BOOT := true" >> "$TARGET_DIR/BoardConfig.mk"
+          fi
+
           cat << 'EOF' >> "$TARGET_DIR/BoardConfig.mk"
 
           # OrangeFox Flags for REVVL 6 Pro 5G / Augusta (720x1640)
@@ -96,9 +103,13 @@ jobs:
           FOX_BUILD_TYPE := Unofficial
           EOF
 
+          echo "=== BoardConfig.mk ==="
+          cat "$TARGET_DIR/BoardConfig.mk"
+
           echo "OFOX_DIR=$OFOX_DIR" >> $GITHUB_ENV
           echo "BRAND=$BRAND" >> $GITHUB_ENV
           echo "CODENAME=$CODENAME" >> $GITHUB_ENV
+          echo "BUILD_TARGET=$BUILD_TARGET" >> $GITHUB_ENV
 
       - name: Compile OrangeFox Recovery
         run: |
@@ -108,11 +119,15 @@ jobs:
           set -e
           export ALLOW_MISSING_DEPENDENCIES=true
           export LC_ALL="C"
-          lunch twrp_${CODENAME}-eng 2>&1
-          mka vendorbootimage || mka recoveryimage || mka bootimage
+          lunch twrp_${CODENAME}-eng
+          echo "Compiling target: $BUILD_TARGET"
+          mka $BUILD_TARGET
+          ls -lh out/target/product/${CODENAME}/
 
       - name: Upload Compiled OrangeFox Image
         uses: actions/upload-artifact@v4
         with:
           name: OrangeFox-Augusta
-          path: ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
+          path: |
+            ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/*.img
+            ${{ env.OFOX_DIR }}/out/target/product/${{ env.CODENAME }}/OrangeFox*.zip
